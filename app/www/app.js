@@ -507,40 +507,93 @@
   document.addEventListener('click', (e) => { const g = e.target.closest('[data-goto]'); if (g) showTab(g.dataset.goto); });
   window.addEventListener('resize', () => { if (tab === 'live') drawChart(); });
 
-  // ---------- settings ----------
-  function openSettings(focusIp) {
+  // ---------- settings (admin password protected) ----------
+  let adminPw = '';
+  let focusIpNext = false;
+  const showOnly = (ids) => ['gate', 'localBox', 'connBox', 'aboutBox'].forEach((x) => { $(x).hidden = !ids.includes(x); });
+  async function openSettings(focusIp) {
+    adminPw = '';                       // locks again every time Settings is opened
+    focusIpNext = focusIp === true;
     $('inUrl').value = bridgeUrl; $('inDemo').checked = demo;
     $('ver').textContent = window.APP_VERSION || 'dev';
-    $('testResult').textContent = ''; $('updResult').textContent = '';
+    ['testResult', 'updResult', 'gMsg', 'cfResult', 'cfAdminResult', 'cfTestResult', 'lockNote', 'lockState'].forEach((x) => { $(x).textContent = ''; });
+    ['gPw', 'gNew1', 'gNew2', 'cfNewPw', 'cfNewPw2'].forEach((x) => { $(x).value = ''; });
     $('settings').hidden = false;
-    loadConn().then(() => {
-      if (focusIp === true && !$('connBox').hidden) { $('cfHost').scrollIntoView({ block: 'center' }); if (!$('cfHost').disabled) $('cfHost').focus(); }
-    });
+    if (demo || !bridgeUrl) {
+      // first set-up on this phone (or phone demo): only this phone's own settings, nothing on the PC to protect
+      showOnly(['localBox', 'aboutBox']);
+      return;
+    }
+    showOnly([]);
+    $('lockNote').textContent = 'Checking…';
+    let j;
+    try { j = await fetchJson(baseUrl(bridgeUrl) + '/api/config', 4000); }
+    catch (e) { $('lockNote').textContent = '⚠ Can\'t reach the PC program – check the PC address.'; showOnly(['localBox']); return; }
+    $('lockNote').textContent = '';
+    $('gLogin').hidden = !j.hasPassword;
+    $('gCreate').hidden = j.hasPassword || !j.isPc;
+    $('gNone').hidden = j.hasPassword || j.isPc;
+    $('gAddr').hidden = !!j.isPc;
+    showOnly(['gate']);
+    setTimeout(() => { const f = j.hasPassword ? $('gPw') : $('gNew1'); if (!f.closest('[hidden]')) f.focus(); }, 50);
   }
-  $('btnSettings').onclick = openSettings;
-  $('setupBanner').onclick = () => { openSettings(true); };
-  $('btnClose').onclick = () => { $('settings').hidden = true; };
-  $('settings').addEventListener('click', (e) => { if (e.target.id === 'settings') $('settings').hidden = true; });
+  function closeSettings() { adminPw = ''; $('settings').hidden = true; }
+  async function unlockWith(pw) {
+    const j = await post('/api/unlock', { password: pw });
+    if (!j.ok) return j.message || 'Wrong admin password.';
+    adminPw = pw;
+    fillConn(j);
+    showOnly(['localBox', 'connBox', 'aboutBox']);
+    $('demoRow').hidden = false;
+    $('lockState').textContent = '🔓 unlocked';
+    if (focusIpNext) { focusIpNext = false; setTimeout(() => { $('cfHost').scrollIntoView({ block: 'center' }); $('cfHost').focus(); }, 50); }
+    return null;
+  }
+  $('gUnlock').onclick = async () => {
+    const pw = $('gPw').value; if (!pw) { $('gMsg').textContent = 'Type the admin password.'; return; }
+    $('gMsg').textContent = 'Checking…';
+    try { const why = await unlockWith(pw); $('gMsg').textContent = why ? '✖ ' + why : ''; if (why) { $('gPw').select(); } }
+    catch (e) { $('gMsg').textContent = '✖ Could not reach the PC program.'; }
+  };
+  $('gPw').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('gUnlock').click(); });
+  $('gCreateBtn').onclick = async () => {
+    const a = $('gNew1').value, b = $('gNew2').value;
+    if (a.length < 4) { $('gMsg').textContent = '✖ Use at least 4 characters.'; return; }
+    if (a !== b) { $('gMsg').textContent = '✖ The two passwords are not the same.'; return; }
+    $('gMsg').textContent = 'Saving…';
+    try {
+      const j = await post('/api/admin-password', { newPassword: a });
+      if (!j.ok) { $('gMsg').textContent = '✖ ' + j.message; return; }
+      const why = await unlockWith(a);
+      $('gMsg').textContent = why ? '✖ ' + why : '';
+      if (!why) $('cfAdminResult').textContent = '✔ Admin password created. Remember it – you need it to open Settings.';
+    } catch (e) { $('gMsg').textContent = '✖ Could not reach the PC program.'; }
+  };
+  $('gAddr').onclick = () => { $('localBox').hidden = false; $('demoRow').hidden = true; $('inUrl').focus(); };
+  $('btnSettings').onclick = () => openSettings(false);
+  $('setupBanner').onclick = () => openSettings(true);
+  $('btnClose').onclick = closeSettings;
+  $('settings').addEventListener('click', (e) => { if (e.target.id === 'settings') closeSettings(); });
   $('btnTest').onclick = async () => {
     const out = $('testResult'); const u = $('inUrl').value.trim();
     if (!u) { out.textContent = 'Enter the address first.'; return; }
     out.textContent = 'Testing…';
     try {
       const j = await fetchJson(baseUrl(u) + '/api/live', 4000);
-      out.textContent = j.live && j.live.online ? `✔ Connected – ${j.name}: ${fmt(j.live.gross, j.live.dp)} ${j.live.unit}${j.demo ? ' (PC is in demo mode)' : ''}` : '⚠ PC program found, but it is not getting readings from the indicator: ' + ((j.live && j.live.error) || '');
+      out.textContent = j.live && j.live.online ? `✔ Connected – ${j.name}: ${fmt(j.live.gross, j.live.dp)} ${j.live.unit}${j.demo ? ' (PC is in demo mode)' : ''}` : '⚠ PC program found, but it is not getting readings from the scale.';
     } catch (e) { out.textContent = '✖ No answer. Check the address, that the PC program is running and that the phone is on the work network.'; }
   };
   $('btnSave').onclick = () => {
+    const wasUrl = bridgeUrl;
     bridgeUrl = $('inUrl').value.trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
-    demo = $('inDemo').checked || !bridgeUrl;
+    if (!$('demoRow').hidden) demo = $('inDemo').checked || !bridgeUrl; else demo = !bridgeUrl;
     store.set('url', bridgeUrl); store.set('demo', demo);
     live = null; lastOk = 0; trend = null;
     $('testResult').textContent = '✔ Saved.';
-    pollLive().then(() => { renderLive(); loadTrend(); loadConn(); });
+    pollLive().then(() => { renderLive(); loadTrend(); if (bridgeUrl !== wasUrl || !adminPw) setTimeout(() => openSettings(false), 600); });
   };
 
-  // connection settings (stored on the PC)
-  let adminPw = '';
+  // scale connection (stored on the PC)
   function showConnFields() {
     const t = $('cfType').value;
     document.querySelectorAll('.cf-serial').forEach((e) => { e.hidden = t !== 'serial'; });
@@ -549,56 +602,40 @@
     if (t === 'serial') $('cfMore').open = true;
   }
   $('cfType').onchange = showConnFields;
-  function lockConn(lock) { $('cfFields').querySelectorAll('select,input,button').forEach((e) => { e.disabled = lock; }); $('cfSave').hidden = lock; }
-  async function loadConn() {
-    $('connBox').hidden = true;
-    if (demo || !bridgeUrl) return;
-    try {
-      const j = await fetchJson(baseUrl(bridgeUrl) + '/api/config', 4000);
-      const c = j.config || {};
-      $('connRunning').textContent = 'Now: ' + (j.running || '') + (j.lineError ? '  ⚠ ' + j.lineError : '');
-      $('cfTestResult').textContent = '';
-      $('cfName').value = c.name || 'DS3';
-      $('cfType').value = c.type || 'modbus-tcp';
-      $('cfHost').value = c.host || '';
-      $('cfPort').value = String(c.port || 502);
-      $('cfUnit').value = String(c.unitId === undefined ? 1 : c.unitId);
-      $('cfSwap').value = c.wordSwap ? '1' : '0';
-      const ports = [...new Set([...(j.comPorts || []), c.comPort].filter(Boolean))];
-      $('cfCom').innerHTML = ports.map((p) => `<option ${p === c.comPort ? 'selected' : ''}>${esc(p)}</option>`).join('') || '<option value="">No COM ports found</option>';
-      $('cfBaud').value = String(c.baud || 38400);
-      $('cfParity').value = c.parity || 'Even';
-      $('cfBits').value = `${c.dataBits || 8},${c.stopBits || 1}`;
-      const dt = c.detect || {};
-      $('cfMin').value = dt.minMovement ?? 20; $('cfBand').value = dt.restBand ?? 5; $('cfSettle').value = dt.settleSeconds ?? 30;
-      $('cfDens').value = c.density ?? 0.835;
-      const lock = !j.canEdit && !adminPw;
-      lockConn(lock);
-      $('cfLock').hidden = !lock;
-      $('cfLockMsg').textContent = j.hasPassword ? 'Enter the admin password to change these settings.' : 'No admin password set yet – set one in Settings on the PC to allow changes from phones.';
-      $('cfPw').disabled = $('cfUnlock').disabled = !j.hasPassword;
-      $('cfAdmin').hidden = !j.isPc;
-      $('cfAdminState').textContent = j.hasPassword ? 'A password is set. Phones can change settings after entering it.' : 'No password yet – phones can only view these settings.';
-      showConnFields();
-      $('connBox').hidden = false;
-    } catch (e) { /* PC not reachable */ }
+  function fillConn(j) {
+    const c = j.config || {};
+    $('connRunning').textContent = 'Now: ' + (j.running || '') + (j.lineError ? '  ⚠ ' + j.lineError : '');
+    $('cfName').value = c.name || 'DS3';
+    $('cfType').value = c.type || 'modbus-tcp';
+    $('cfHost').value = c.host || '';
+    $('cfPort').value = String(c.port || 502);
+    $('cfUnit').value = String(c.unitId === undefined ? 1 : c.unitId);
+    $('cfSwap').value = c.wordSwap ? '1' : '0';
+    const ports = [...new Set([...(j.comPorts || []), c.comPort].filter(Boolean))];
+    $('cfCom').innerHTML = ports.map((p) => `<option ${p === c.comPort ? 'selected' : ''}>${esc(p)}</option>`).join('') || '<option value="">No COM ports found</option>';
+    $('cfBaud').value = String(c.baud || 38400);
+    $('cfParity').value = c.parity || 'Even';
+    $('cfBits').value = `${c.dataBits || 8},${c.stopBits || 1}`;
+    const dt = c.detect || {};
+    $('cfMin').value = dt.minMovement ?? 20; $('cfBand').value = dt.restBand ?? 5; $('cfSettle').value = dt.settleSeconds ?? 30;
+    $('cfDens').value = c.density ?? 0.835;
+    showConnFields();
   }
-  $('cfUnlock').onclick = async () => {
-    const pw = $('cfPw').value; if (!pw) return;
-    $('cfLockMsg').textContent = 'Checking…';
-    try {
-      const j = await post('/api/unlock', { password: pw });
-      if (j.ok) { adminPw = pw; $('cfPw').value = ''; $('cfLock').hidden = true; lockConn(false); showConnFields(); $('cfResult').textContent = '🔓 Unlocked – changes are saved on the PC.'; }
-      else $('cfLockMsg').textContent = '✖ ' + j.message;
-    } catch (e) { $('cfLockMsg').textContent = '✖ Could not reach the PC program.'; }
-  };
+  async function loadConn() {
+    if (!adminPw) return;
+    try { const j = await post('/api/unlock', { password: adminPw }); if (j.ok) fillConn(j); } catch (e) { /* PC not reachable */ }
+  }
   $('cfSetPw').onclick = async () => {
+    const a = $('cfNewPw').value, b = $('cfNewPw2').value, out = $('cfAdminResult');
+    if (a.length < 4) { out.textContent = '✖ Use at least 4 characters.'; return; }
+    if (a !== b) { out.textContent = '✖ The two passwords are not the same.'; return; }
     try {
-      const j = await post('/api/admin-password', { password: $('cfNewPw').value });
-      $('cfAdminResult').textContent = (j.ok ? '✔ ' : '✖ ') + j.message;
-      if (j.ok) { $('cfNewPw').value = ''; loadConn(); }
-    } catch (e) { $('cfAdminResult').textContent = '✖ Could not reach the PC program.'; }
+      const j = await post('/api/admin-password', { password: adminPw, newPassword: a });
+      out.textContent = (j.ok ? '✔ ' : '✖ ') + j.message;
+      if (j.ok) { adminPw = a; $('cfNewPw').value = ''; $('cfNewPw2').value = ''; }
+    } catch (e) { out.textContent = '✖ Could not reach the PC program.'; }
   };
+
   function connBody() {
     const bits = $('cfBits').value.split(',');
     const num = (id) => parseFloat(String($(id).value).replace(',', '.'));
@@ -662,7 +699,7 @@
       // on the PC (or a browser pointed at it): update the PC program itself
       out.textContent = 'Checking for updates…';
       try {
-        const j = await fetchJson('/api/update', 30000, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: '{}' });
+        const j = await fetchJson('/api/update', 30000, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ password: adminPw }) });
         if (j.result === 'latest') { out.textContent = 'You have the latest version (' + j.version + ').'; return; }
         if (j.result !== 'updating') { out.textContent = '✖ ' + (j.status || j.result); return; }
         const from = j.version, until = Date.now() + 180000;
@@ -791,5 +828,5 @@
   setInterval(pollLive, LIVE_MS);
   setInterval(renderLive, 250);
   setInterval(() => { if (tab === 'live' && Date.now() - trendAt > 60000) loadTrend(); }, 5000);
-  if (!demo && !bridgeUrl) setTimeout(openSettings, 900);
+  if (!demo && !bridgeUrl) setTimeout(() => openSettings(false), 900);
 })();

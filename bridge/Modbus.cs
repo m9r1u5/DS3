@@ -141,7 +141,7 @@ namespace DS3Bridge
             if (IsOpen) return;
             Dispose();
             client = new TcpClient();
-            if (!client.ConnectAsync(host, tcpPort).Wait(3000)) throw new IOException("Cannot connect to " + host + ":" + tcpPort);
+            if (!client.ConnectAsync(host, tcpPort).Wait(3000)) throw new IOException("Cannot connect to the scale");
             client.NoDelay = true;
             stream = client.GetStream();
             stream.ReadTimeout = 50;
@@ -184,7 +184,7 @@ namespace DS3Bridge
             if (IsOpen) return;
             Dispose();
             client = new TcpClient();
-            if (!client.ConnectAsync(host, tcpPort).Wait(3000)) throw new IOException("Cannot connect to " + host + ":" + tcpPort);
+            if (!client.ConnectAsync(host, tcpPort).Wait(3000)) throw new IOException("Cannot connect to the scale");
             client.NoDelay = true;
             stream = client.GetStream();
             stream.ReadTimeout = timeoutMs;

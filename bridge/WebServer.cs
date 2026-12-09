@@ -93,18 +93,31 @@ namespace DS3Bridge
                                 case "/api/note": res = Note(body); break;
                                 case "/api/unlock":
                                     {
-                                        var why = Admin.Check(ip, Field(body, "password"));
-                                        res = new { ok = why == null, message = why ?? "Unlocked" };
+                                        // Right password: hand over the settings (they are never sent without it).
+                                        var why = Auth(local, ip, body);
+                                        if (why != null) res = new { ok = false, message = why };
+                                        else
+                                        {
+                                            var cj = ConfigData();
+                                            res = new { ok = true, message = "Unlocked", running = cj.running, lineError = cj.lineError, comPorts = cj.comPorts, config = cj.config };
+                                        }
                                         break;
                                     }
                                 case "/api/admin-password":
                                     {
                                         string msg; bool ok = false;
-                                        if (!local) msg = "The admin password can only be set on the PC.";
+                                        string why = Admin.HasPassword ? Admin.Check(ip, Field(body, "password"))
+                                                   : (local ? null : "Create the admin password on the PC first.");
+                                        if (why != null) msg = why;
                                         else
                                         {
-                                            try { var pw = Field(body, "password"); Admin.Set(pw); ok = true; msg = string.IsNullOrEmpty(pw) ? "Password removed – phones can no longer change settings." : "Admin password saved."; }
-                                            catch (Exception ex) { msg = ex.Message; }
+                                            var pw = Field(body, "newPassword");
+                                            if (string.IsNullOrEmpty(pw) || pw.Length < 4) msg = "Use at least 4 characters.";
+                                            else
+                                            {
+                                                try { bool first = !Admin.HasPassword; Admin.Set(pw); ok = true; msg = first ? "Admin password created." : "Admin password changed."; }
+                                                catch (Exception ex) { msg = ex.Message; }
+                                            }
                                         }
                                         res = new { ok, message = msg };
                                         break;
@@ -112,7 +125,7 @@ namespace DS3Bridge
                                 case "/api/config":
                                     {
                                         string msg; bool ok = false;
-                                        string why = local ? null : Admin.Check(ip, Field(body, "password"));
+                                        string why = Auth(local, ip, body);
                                         if (why != null) msg = why;
                                         else { try { msg = SaveConfig(body); ok = true; } catch (Exception ex) { msg = ex.Message; } }
                                         res = new { ok, message = msg };
@@ -120,7 +133,7 @@ namespace DS3Bridge
                                     }
                                 case "/api/test":
                                     {
-                                        string why = local ? null : Admin.Check(ip, Field(body, "password"));
+                                        string why = Auth(local, ip, body);
                                         if (why != null) res = new { ok = false, message = why };
                                         else
                                         {
@@ -131,6 +144,8 @@ namespace DS3Bridge
                                     }
                                 case "/api/update":
                                     {
+                                        string why = Auth(local, ip, body);
+                                        if (why != null) { res = new { result = "error", status = why, version = Program.Version }; break; }
                                         var r = Updater.Start();
                                         res = new { result = r, status = Updater.Status, version = Program.Version };
                                         break;
@@ -148,7 +163,7 @@ namespace DS3Bridge
                             case "/api/moves": SendJson(st, MovesJson(qs)); break;
                             case "/api/days": SendJson(st, DaysJson(qs)); break;
                             case "/api/trend": SendJson(st, TrendJson(qs)); break;
-                            case "/api/config": SendJson(st, ConfigJson(local)); break;
+                            case "/api/config": SendJson(st, new { hasPassword = Admin.HasPassword, isPc = local }); break;
                             case "/api/ping": SendJson(st, new { ok = true }); break;
                             default:
                                 if (path == "/" || path == "") path = "/index.html";
@@ -268,17 +283,26 @@ namespace DS3Bridge
 
         // ---------------- settings ----------------
 
-        static object ConfigJson(bool local)
+        /// <summary>null when allowed, otherwise why not. With a password set it is always needed, on the PC too.</summary>
+        static string Auth(bool local, string ip, string body)
+        {
+            if (Admin.HasPassword) return Admin.Check(ip, Field(body, "password"));
+            return local ? null : "No admin password yet – create it in Settings on the PC first.";
+        }
+
+        class ConfigData_
+        {
+            public string running; public string lineError; public string[] comPorts; public object config;
+        }
+
+        static ConfigData_ ConfigData()
         {
             var c = Program.SavedConfig() ?? new BridgeConfig { Type = "demo", Host = "" };
             var lv = Program.Reader?.Live;
             string err = "";
             if (lv != null) lock (lv) err = lv.Online || Program.DemoMode ? "" : lv.Error;
-            return new
+            return new ConfigData_
             {
-                canEdit = local,
-                isPc = local,
-                hasPassword = Admin.HasPassword,
                 running = Program.Reader?.Describe() + (Program.DemoMode ? " – " + Program.DemoReason : ""),
                 lineError = err,
                 comPorts = Program.ComPorts(),

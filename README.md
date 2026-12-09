@@ -60,20 +60,21 @@ If you can't reach the indicator on the network, an RS485 port (N1 or N2, Modbus
 
 1. Download **DS3Bridge.exe** from the [latest release](../../releases/latest) into a folder, e.g. `C:\DS3`.
 2. Double-click it. With nothing set up it runs in **demo mode** (made-up weights and 60 days of made-up history) and opens the screen in your browser.
-3. In the browser: ⚙ **Settings → Indicator connection** → *Ethernet – Modbus TCP*, type the indicator's IP address, port 502, address 1 → **Save settings**. It starts reading straight away.
-4. When Windows Firewall asks, tick **Private networks** and **Allow**, otherwise phones can't connect.
-5. The DS3 window shows the address for the phones, e.g. `http://192.168.1.20:8091`.
-6. Put a shortcut to DS3Bridge.exe in `shell:startup` so it starts with the PC.
+3. In the browser open ⚙ **Settings**. The first time it asks you to **create an admin password** – from then on Settings always asks for it, on the PC and on every phone.
+4. Type the scale's IP address in **Scale IP address**, press **Test** (shows the weight if it can reach the scale), then **Save & connect**. It starts reading straight away.
+5. When Windows Firewall asks, tick **Private networks** and **Allow**, otherwise phones can't connect.
+6. The DS3 window shows the address for the phones, e.g. `http://192.168.1.20:8091`.
+7. Put a shortcut to DS3Bridge.exe in `shell:startup` so it starts with the PC.
 
 Everything is kept next to the exe: `ds3.json` (settings) and the `data` folder (movements, notes, minute readings). Back up the `data` folder now and then. Demo history is kept separately in `data-demo` and never mixes with the real records.
 
-To let phones change settings, set an **Admin password for phones** in Settings on the PC.
+**Admin password:** one password, kept on the PC (stored hashed in `admin.json`), protects Settings everywhere. It can only be created on the PC; change it under Settings → Change admin password. 5 wrong tries locks that device out for 5 minutes. Forgot it? Close DS3Bridge.exe, delete `admin.json` next to the exe and start it again – you'll be asked to create a new one. A phone can always change its own PC address (before the password is needed) – nothing else.
 
 **Update** in Settings (or pressing U in the DS3 window) downloads the newest version and restarts by itself – your settings and records are kept.
 
 ## 3. Phones
 
-* **Android:** install **DS3.apk** from the [latest release](../../releases/latest). Open ⚙ Settings, type the PC address (e.g. `192.168.1.20:8091`), **Test connection**, **Save**.
+* **Android:** install **DS3.apk** from the [latest release](../../releases/latest). Open ⚙ Settings, type the PC address (e.g. `192.168.1.20:8091`), **Test connection**, **Save**. After that, ⚙ Settings asks for the admin password.
 * **iPhone:** in Safari open the PC address, then Share → **Add to Home Screen**.
 * **Demo mode** in Settings shows made-up data without a PC.
 * **Update** in Settings downloads the newest APK.

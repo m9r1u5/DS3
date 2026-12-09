@@ -80,8 +80,8 @@ namespace DS3Bridge
                 }
                 catch (Exception e)
                 {
-                    LineError = e.Message;
-                    Fail("Cannot connect: " + e.Message);
+                    LineError = "Cannot connect to the scale";
+                    Fail("Cannot connect to the scale – check the network cable and the scale's IP address in Settings");
                     try { bus?.Dispose(); } catch { }
                     bus = null;
                     Sleep(3000);
