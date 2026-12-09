@@ -217,6 +217,8 @@ namespace DS3Bridge
                 time = DateTimeOffset.Now.ToUnixTimeMilliseconds(),
                 live,
                 state = s.state, sofar = Math.Round(s.sofar, 3), since = s.since,
+                flowPerMin = tr.FlowPerMin() is double fl ? Math.Round(fl, 1) : (double?)null,
+                vessel = new { diameter = cfg.Vessel.Diameter, straight = cfg.Vessel.Straight, cone = cfg.Vessel.Cone, pumpIn = cfg.Vessel.PumpIn, pumpOut = cfg.Vessel.PumpOut, lowPct = cfg.Vessel.LowPct },
                 today = today == null ? null : Day(today),
                 recent
             };
@@ -311,7 +313,8 @@ namespace DS3Bridge
                     name = c.Name, type = c.Type, host = c.Host, port = c.Port, unitId = c.UnitId,
                     comPort = c.ComPort, baud = c.Baud, parity = c.Parity, dataBits = c.DataBits, stopBits = c.StopBits,
                     wordSwap = c.WordSwap, density = c.Density,
-                    detect = new { minMovement = c.Detect.MinMovement, restBand = c.Detect.RestBand, settleSeconds = c.Detect.SettleSeconds }
+                    detect = new { minMovement = c.Detect.MinMovement, restBand = c.Detect.RestBand, settleSeconds = c.Detect.SettleSeconds },
+                    vessel = new { diameter = c.Vessel.Diameter, straight = c.Vessel.Straight, cone = c.Vessel.Cone, pumpIn = c.Vessel.PumpIn, pumpOut = c.Vessel.PumpOut, lowPct = c.Vessel.LowPct }
                 }
             };
         }
@@ -331,6 +334,7 @@ namespace DS3Bridge
             public bool WordSwap { get; set; }
             public double Density { get; set; }
             public Detect Detect { get; set; }
+            public Vessel Vessel { get; set; }
         }
 
         /// <summary>Connection settings from the screen, checked, without saving anything.</summary>
@@ -382,8 +386,10 @@ namespace DS3Bridge
                 TimeoutMs = type == "serial" ? 400 : 1000,
                 WordSwap = i.WordSwap,
                 Density = i.Density,
-                Detect = i.Detect ?? old.Detect ?? new Detect()
+                Detect = i.Detect ?? old.Detect ?? new Detect(),
+                Vessel = i.Vessel ?? old.Vessel ?? new Vessel()
             };
+            cfg.Vessel.Clamp();
             if (cfg.Name.Length > 16) cfg.Name = cfg.Name.Substring(0, 16);
             cfg.Detect.Clamp();
             cfg.Save(Program.ConfigPath);

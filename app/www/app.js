@@ -161,7 +161,6 @@
     $('stNet').classList.toggle('on', !!(ok && lv.tare));
     $('stIn').classList.toggle('on', !!(ok && live.state === 'in'));
     $('stOut').classList.toggle('on', !!(ok && live.state === 'out'));
-    $('litres').textContent = ok && density() > 0 ? '≈ ' + lt(lv.gross) : '';
 
     // not connected to the scale yet: point to the IP box
     const sb = $('setupBanner');
@@ -182,7 +181,10 @@
     else if (live.state === 'starting') { html = '⏳ <span>Waiting for a steady weight…<small>Tracking starts once the weight is steady</small></span>'; }
     else { html = `✔ <span>At rest<small>No fuel moving${live.demo ? ' · PC program is in demo mode (' + esc(live.demoReason) + ')' : ''}</small></span>`; }
     s.className = 'state ' + cls;
+    // the tank card shows at rest / in / out; this line is only for problems and start-up
+    s.hidden = !(cls === 'off' || (live && live.state === 'starting'));
     if (s.dataset.h !== html) { s.innerHTML = html; s.dataset.h = html; }
+    renderTank(ok, lv);
 
     // today
     const t = live && live.today;
@@ -192,6 +194,78 @@
 
     const rec = live && live.recent ? live.recent.map(mvHtml).join('') || '<p class="small">No movements in the last 7 days.</p>' : '';
     if ($('recent').dataset.h !== rec) { $('recent').innerHTML = rec; $('recent').dataset.h = rec; }
+  }
+
+  // ---------- the tank picture ----------
+  const DEF_VESSEL = { diameter: 2.5, straight: 5.21, cone: 1.0, pumpIn: 360, pumpOut: 240, lowPct: 15 };
+  let tankKey = '';
+  function vessel() { return Object.assign({}, DEF_VESSEL, (live && live.vessel) || {}); }
+  function tankGeo(v) {
+    const R = v.diameter / 2, A = Math.PI * R * R, Vc = A * v.cone / 3, Vt = Vc + A * v.straight; // m³
+    const sc = Math.min(86 / v.diameter, 213 / (v.straight + v.cone));
+    const w = v.diameter * sc / 2, coneTop = 247 - v.cone * sc, top = coneTop - v.straight * sc;
+    const hOf = (fr) => { const vol = Math.max(0, Math.min(1, fr)) * Vt; return vol <= Vc && Vc > 0 ? v.cone * Math.cbrt(vol / Vc) : v.cone + (vol - Vc) / A; };
+    const yOf = (fr) => +(247 - hOf(fr) * sc).toFixed(1);
+    return { Vt, hOf, yOf, w, top, coneTop };
+  }
+  function renderTank(ok, lv) {
+    const v = vessel(), g = tankGeo(v), name = (live && live.name) || 'DS3';
+    const key = JSON.stringify(v) + name;
+    if (key !== tankKey) {   // shape only changes when the settings change
+      tankKey = key;
+      const L = (85 - g.w).toFixed(1), Rr = (85 + g.w).toFixed(1);
+      const shell = `M${L} ${g.top.toFixed(1)} H${Rr} V${g.coneTop.toFixed(1)} L85 247 L${L} ${g.coneTop.toFixed(1)} Z`;
+      $('tkShell').setAttribute('d', shell); $('tkClip').setAttribute('d', shell);
+      const inl = `M12 140 V${(g.top - 12).toFixed(1)} H${(85 - g.w + 12).toFixed(1)} V${(g.top + 2).toFixed(1)}`;
+      $('tkIn').setAttribute('d', inl); $('tkInFlow').setAttribute('d', inl);
+      const mid = (g.top + (g.coneTop - g.top) * 0.5).toFixed(1);
+      $('tkSeam').setAttribute('y1', mid); $('tkSeam').setAttribute('y2', mid);
+      $('tkName').setAttribute('y', (g.top + (g.coneTop - g.top) * 0.4).toFixed(1)); $('tkName').textContent = name;
+      $('tkMarks').innerHTML = [0.25, 0.5, 0.75].map((f) => `<line x1="40" x2="130" y1="${g.yOf(f)}" y2="${g.yOf(f)}"/>`).join('');
+      $('tank').setAttribute('aria-label', name + ' vessel');
+    }
+    const dens = density() > 0 ? density() : 0.835;
+    const totalL = g.Vt * 1000;
+    const L = ok ? Math.max(0, lv.gross / dens) : null;
+    const fr = L === null ? 0 : Math.min(1, L / totalL);
+    const y = g.yOf(fr);
+    $('tkFuel').setAttribute('y', y); $('tkFuel').setAttribute('height', Math.max(0, 252 - y));
+    $('tkSurf').setAttribute('y1', y); $('tkSurf').setAttribute('y2', y);
+    $('tkSurf').style.display = L ? '' : 'none';
+    $('tkArrow').setAttribute('d', L === null ? '' : `M${(85 + g.w + 3).toFixed(1)} ${y} l7 -5 v10 z`);
+    const low = L !== null && fr * 100 < v.lowPct;
+    $('fuelA').setAttribute('stop-color', low ? '#b8401c' : '#c77d0a'); $('fuelC').setAttribute('stop-color', low ? '#b8401c' : '#c77d0a');
+    $('fuelB').setAttribute('stop-color', low ? '#ff7b54' : '#f7b23b'); $('tkSurf').setAttribute('stroke', low ? '#ff7b54' : '#f7b23b');
+    $('tkPct').textContent = L === null ? '–' : Math.round(fr * 100) + '%';
+    $('tkPct').classList.toggle('low', low);
+    $('tkL').textContent = L === null ? '–' : fmt(L, 0) + ' L';
+    $('tkRoom').textContent = L === null ? '–' : fmt(Math.max(0, totalL - L), 0) + ' L';
+    $('tkLevel').textContent = L === null ? '–' : '≈ ' + g.hOf(fr).toFixed(1).replace('.', ',') + ' m';
+    const st = ok ? live.state : '';
+    $('tkInFlow').setAttribute('opacity', st === 'in' ? 1 : 0);
+    $('tkOutFlow').setAttribute('opacity', st === 'out' ? 1 : 0);
+
+    // chip: at rest / fuel in / fuel out, with flow and time left
+    let cls = '', t = '–', sub = '';
+    if (!ok) { t = 'No reading'; sub = 'Waiting for the scale'; }
+    else if (st === 'in' || st === 'out') {
+      const inn = st === 'in';
+      cls = (inn ? 'in' : 'out') + ' pulse';
+      t = (inn ? '▲ Fuel in  ' : '▼ Fuel out  ') + signed(live.sofar, 0) + ' ' + unit();
+      const pump = inn ? v.pumpIn : v.pumpOut;
+      const fl = live.flowPerMin === null || live.flowPerMin === undefined ? null : Math.abs(live.flowPerMin) / dens;
+      if (fl && fl > 1) {
+        const left = inn ? Math.max(0, totalL - L) / fl : L / fl;
+        sub = `${fmt(fl, 0)} L/min (pump ${fmt(pump, 0)}) · ${inn ? 'full' : 'empty'} in ${left < 90 ? Math.max(1, Math.round(left)) + ' min' : (left / 60).toFixed(1).replace('.', ',') + ' h'}`;
+        if (pump > 0 && fl < pump * 0.7) { cls += ' slow'; sub += ' · slower than the pump – check pump / filter'; }
+      } else sub = (lt(live.sofar, true) ? lt(live.sofar, true) + ' · ' : '') + 'since ' + hm(live.since);
+      if (low) t += '  ·  Low';
+    } else if (low) { cls = 'low'; t = 'Low level'; sub = `Below ${fmt(v.lowPct, 0)} % – order fuel`; }
+    else if (st === 'starting') { t = 'Starting'; sub = 'Waiting for a steady weight'; }
+    else { t = 'At rest'; sub = 'No fuel moving' + (live.demo ? ' · demo' : ''); }
+    const chip = $('tkChip');
+    chip.className = 'chip ' + cls;
+    $('tkChipT').textContent = t; $('tkChipS').textContent = sub;
   }
 
   function sumCells(open, inn, nIn, out, nOut, close, variance, closeLabel) {
@@ -602,6 +676,14 @@
     if (t === 'serial') $('cfMore').open = true;
   }
   $('cfType').onchange = showConnFields;
+  function showVol() {
+    const n = (id) => parseFloat(String($(id).value).replace(',', '.'));
+    const v = { diameter: n('cfDia'), straight: n('cfStr') || 0, cone: n('cfCone') || 0 };
+    if (!(v.diameter > 0) || !(v.straight + v.cone > 0)) { $('cfVol').textContent = ''; return; }
+    const L = tankGeo(v).Vt * 1000, d = n('cfDens');
+    $('cfVol').textContent = 'Full: ' + fmt(L, 0) + ' L' + (d > 0 ? ' ≈ ' + fmt(L * d, 0) + ' kg' : '') + '. Cone bottom; use cone 0 for a flat bottom.';
+  }
+  ['cfDia', 'cfStr', 'cfCone', 'cfDens'].forEach((id) => $(id).addEventListener('input', showVol));
   function fillConn(j) {
     const c = j.config || {};
     $('connRunning').textContent = 'Now: ' + (j.running || '') + (j.lineError ? '  ⚠ ' + j.lineError : '');
@@ -619,6 +701,10 @@
     const dt = c.detect || {};
     $('cfMin').value = dt.minMovement ?? 20; $('cfBand').value = dt.restBand ?? 5; $('cfSettle').value = dt.settleSeconds ?? 30;
     $('cfDens').value = c.density ?? 0.835;
+    const vs = Object.assign({}, DEF_VESSEL, c.vessel || {});
+    $('cfDia').value = vs.diameter; $('cfStr').value = vs.straight; $('cfCone').value = vs.cone;
+    $('cfLow').value = vs.lowPct; $('cfPIn').value = vs.pumpIn; $('cfPOut').value = vs.pumpOut;
+    showVol();
     showConnFields();
   }
   async function loadConn() {
@@ -645,6 +731,8 @@
       comPort: $('cfCom').value, baud: +$('cfBaud').value, parity: $('cfParity').value, dataBits: +bits[0], stopBits: +bits[1],
       wordSwap: $('cfSwap').value === '1', density: isNaN(num('cfDens')) ? 0 : num('cfDens'),
       detect: { minMovement: num('cfMin') || 20, restBand: num('cfBand') || 5, settleSeconds: parseInt($('cfSettle').value, 10) || 30 },
+      vessel: { diameter: num('cfDia') || 2.5, straight: isNaN(num('cfStr')) ? 5.21 : num('cfStr'), cone: isNaN(num('cfCone')) ? 1 : num('cfCone'),
+        pumpIn: isNaN(num('cfPIn')) ? 360 : num('cfPIn'), pumpOut: isNaN(num('cfPOut')) ? 240 : num('cfPOut'), lowPct: isNaN(num('cfLow')) ? 15 : num('cfLow') },
       password: adminPw
     };
   }
@@ -756,7 +844,7 @@
       for (let m = 0; m < lim; m += 5) {
         while (ei < ev.length && ev[ei][0] <= m) {
           const [mm, dl] = ev[ei++];
-          if (w + dl < 500) continue;
+          if (w + dl < 500 || w + dl > 22000) continue;
           const st = new Date(d); st.setMinutes(mm); const en = new Date(st.getTime() + Math.max(3, Math.abs(dl) / 300) * 60000);
           addMove(st, en, w, w + dl, dl > 0 ? 'Delivery' : ''); w += dl;
         }
@@ -771,9 +859,10 @@
       const now = Date.now();
       if (now >= until) {
         if (rate) { addMove(moveStart, new Date(), moveW, sim, ''); rate = 0; moveStart = null; until = now + 40000 + rnd() * 60000; }
-        else { const fill = sim < 5000 || rnd() < 0.25; rate = fill ? 30 + rnd() * 10 : -(6 + rnd() * 8); until = now + (fill ? 60000 : 25000) + rnd() * 40000; moveStart = new Date(); moveW = sim; }
+        else { const fill = sim < 5000 || (sim < 15000 && rnd() < 0.25); rate = fill ? 4.8 + rnd() * 0.25 : -(3.15 + rnd() * 0.2); until = now + (fill ? 90000 : 40000) + rnd() * 60000; moveStart = new Date(); moveW = sim; }
       }
       sim += rate * LIVE_MS / 1000 + (rnd() - 0.5) * 1.2;
+      if (sim > 22500 && rate > 0) until = now;
       const k = key(new Date()), pts = trendMap[k] || (trendMap[k] = []), m = nowMin();
       if (!pts.length || pts[pts.length - 1][0] !== m) pts.push([m, +sim.toFixed(1)]);
     }
@@ -803,6 +892,8 @@
             bridge: null, demo: false, name: 'DS3', density: 0.835, minMovement: 20, connection: 'Demo',
             live: { online: true, unit: 'kg', dp: 1, gross: g, net: g, tare: 0, display: g, stable: rate === 0, zero: false, overflow: false },
             state: rate > 0 ? 'in' : rate < 0 ? 'out' : 'rest', sofar: moveStart ? +(sim - moveW).toFixed(1) : 0, since: moveStart ? iso(moveStart) : '',
+            flowPerMin: moveStart && Date.now() - moveStart.getTime() > 10000 ? +(rate * 60).toFixed(1) : null,
+            vessel: DEF_VESSEL,
             today: days(tk, tk)[0], recent: movesIn(key(addDays(today(), -7)), tk).slice(0, 5)
           });
         }

@@ -6,7 +6,7 @@ Live weight of the DS3 fuel vessel on your phone, with every movement of fuel in
 
 ## What it does
 
-* **Live** – the weight as on the indicator (red display), STAB / ZERO / NET lights, litres, and whether fuel is going **in ▲** or **out ▼** right now. Today's opening, in, out, now and variance, a graph of today's weight and the last movements.
+* **Live** – the weight as on the indicator (red display) with STAB / ZERO / NET / IN / OUT lights, and a drawing of the DS3 vessel filled to the live level: % full, litres, room left and level in metres. While fuel moves the inlet (green) or outlet (orange) pipe animates, with the flow in L/min against the pump's rating and the time to full / empty; a flow well below the pump's rating warns to check the pump or filter. Below the low level (15 %) the fuel turns red. Today's opening, in, out, now and variance, a graph of today's weight and the last movements.
 * **Movements** – every fill and draw-off: start and end time, weight before and after, change in kg and litres. Tap one to add a note (delivery note number, vehicle, who drew it). Filter In / Out, pick any dates, export to Excel (CSV) or Print / PDF.
 * **Reconcile** – Day, Week (Mon–Sun) or Month:
 
@@ -31,7 +31,7 @@ The PC program watches the **gross weight** (taring on the indicator does not af
 
 Smaller changes (temperature, someone leaning on the vessel) are not listed but do show in the variance. If the program was off while fuel was moved, it records the change the next time it starts, marked "while the PC program was off".
 
-These three numbers and the fuel density (kg per litre, diesel ≈ 0.835) are set in ⚙ **Settings → Movement tracking**.
+The vessel size (DS3: 2.5 m diameter, 5.21 m straight side, 1 m cone = 27 210 L), pump rates (in 360 L/min, out 240 L/min) and low level are in ⚙ Settings → **Vessel and pumps**. These three numbers and the fuel density (kg per litre, diesel ≈ 0.835) are set in ⚙ **Settings → Movement tracking**.
 
 ## How it fits together
 

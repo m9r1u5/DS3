@@ -65,6 +65,9 @@ namespace DS3Bridge
         public double? LastWeight;
         DateTime lastStateSave = DateTime.MinValue;
 
+        // recent readings for the flow rate (weight per minute)
+        readonly Queue<(DateTime t, double w)> flowWin = new Queue<(DateTime, double)>();
+
         // minute log
         DateTime minute = DateTime.MinValue;
         double minSum; int minCount;
@@ -96,6 +99,8 @@ namespace DS3Bridge
                 unit = string.IsNullOrEmpty(u) ? unit : u;
                 LastWeight = w;
                 LogMinute(now, w);
+                flowWin.Enqueue((now, w));
+                while (flowWin.Count > 0 && (now - flowWin.Peek().t).TotalSeconds > 30) flowWin.Dequeue();
 
                 if (win.Count == 0) winSince = now;
                 win.Enqueue((now, w));
@@ -152,7 +157,7 @@ namespace DS3Bridge
         /// <summary>No reading (comms lost): the steady-weight window starts again when readings come back.</summary>
         public void Gap()
         {
-            lock (gate) { win.Clear(); }
+            lock (gate) { win.Clear(); flowWin.Clear(); }
         }
 
         public void Flush()
@@ -173,6 +178,27 @@ namespace DS3Bridge
                 if (!moving) return ("rest", 0, "");
                 double d = (LastWeight ?? moveStartW) - moveStartW;
                 return (d >= 0 ? "in" : "out", d, moveStart.ToString(TimeFmt, Inv));
+            }
+        }
+
+        /// <summary>Weight change per minute over the last 30 seconds (needs at least 10 s of readings), or null.</summary>
+        public double? FlowPerMin()
+        {
+            lock (gate)
+            {
+                if (!moving || flowWin.Count < 4) return null;
+                // least-squares slope, so noise on single readings doesn't jump the figure
+                var t0 = flowWin.Peek().t;
+                double n = 0, sx = 0, sy = 0, sxx = 0, sxy = 0, span = 0;
+                foreach (var p in flowWin)
+                {
+                    double x = (p.t - t0).TotalSeconds;
+                    n++; sx += x; sy += p.w; sxx += x * x; sxy += x * p.w; span = x;
+                }
+                if (span < 10) return null;
+                double den = n * sxx - sx * sx;
+                if (den <= 0) return null;
+                return (n * sxy - sx * sy) / den * 60.0;
             }
         }
 
@@ -365,7 +391,7 @@ namespace DS3Bridge
                     while (ei < events.Count && events[ei].min <= m)
                     {
                         var e = events[ei++];
-                        if (w + e.delta < 500) continue;
+                        if (w + e.delta < 500 || w + e.delta > 22000) continue;
                         int dur = (int)Math.Max(3, Math.Abs(e.delta) / 300);
                         var st = d.AddMinutes(e.min);
                         var mv = new Movement

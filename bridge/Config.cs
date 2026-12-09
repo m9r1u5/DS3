@@ -29,6 +29,9 @@ namespace DS3Bridge
 
         public Detect Detect { get; set; } = new Detect();
 
+        /// <summary>Vessel size and pumps, for the tank picture, % full and time to full / empty.</summary>
+        public Vessel Vessel { get; set; } = new Vessel();
+
         /// <summary>Fuel density in kg per litre, used to show litres next to kg. 0 = don't show litres.</summary>
         public double Density { get; set; } = 0.835;
 
@@ -47,6 +50,8 @@ namespace DS3Bridge
             var cfg = JsonSerializer.Deserialize<BridgeConfig>(File.ReadAllText(path), Opts) ?? new BridgeConfig();
             if (cfg.Detect == null) cfg.Detect = new Detect();
             cfg.Detect.Clamp();
+            if (cfg.Vessel == null) cfg.Vessel = new Vessel();
+            cfg.Vessel.Clamp();
             if (string.IsNullOrWhiteSpace(cfg.Name)) cfg.Name = "DS3";
             return cfg;
         }
@@ -74,6 +79,28 @@ namespace DS3Bridge
             if (RestBand > MinMovement) RestBand = MinMovement;
             if (SettleSeconds < 5) SettleSeconds = 5;
             if (SettleSeconds > 600) SettleSeconds = 600;
+        }
+    }
+
+    /// <summary>Upright tank with a cone bottom. Defaults are DS3 as measured on site.</summary>
+    public class Vessel
+    {
+        public double Diameter { get; set; } = 2.5;      // m
+        public double Straight { get; set; } = 5.21;     // m, straight side without the cone
+        public double Cone { get; set; } = 1.0;          // m, cone height
+        public double PumpIn { get; set; } = 360;        // L/min (Uniflo)
+        public double PumpOut { get; set; } = 240;       // L/min (2" Viking)
+        public double LowPct { get; set; } = 15;         // % full that counts as low
+
+        public void Clamp()
+        {
+            if (Diameter < 0.2 || Diameter > 30) Diameter = 2.5;
+            if (Straight < 0 || Straight > 40) Straight = 5.21;
+            if (Cone < 0 || Cone > 20) Cone = 1.0;
+            if (Straight + Cone < 0.2) { Straight = 5.21; Cone = 1.0; }
+            if (PumpIn < 0 || PumpIn > 100000) PumpIn = 360;
+            if (PumpOut < 0 || PumpOut > 100000) PumpOut = 240;
+            if (LowPct < 0 || LowPct > 90) LowPct = 15;
         }
     }
 }

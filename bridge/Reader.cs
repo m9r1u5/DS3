@@ -216,17 +216,18 @@ namespace DS3Bridge
                 else
                 {
                     // start pumping: mostly draw-offs, sometimes a delivery
-                    bool fill = simW < 4000 || (simW < 20000 && rnd.NextDouble() < 0.3);
-                    simRate = fill ? 25 + rnd.Next(15) : -(6 + rnd.Next(8));
-                    simUntil = now.AddSeconds(fill ? 120 + rnd.Next(120) : 30 + rnd.Next(90));
+                    bool fill = simW < 4000 || (simW < 15000 && rnd.NextDouble() < 0.3);
+                    simRate = fill ? 4.8 + rnd.NextDouble() * 0.25 : -(3.15 + rnd.NextDouble() * 0.2);   // ≈ 360 / 240 L/min of fuel
+                    simUntil = now.AddSeconds(fill ? 120 + rnd.Next(240) : 40 + rnd.Next(120));
                 }
             }
             simW += simRate * 0.25 + (rnd.NextDouble() - 0.5) * 1.2;
-            simW = Math.Max(0, Math.Min(30000, simW));
+            simW = Math.Max(0, Math.Min(22500, simW));
             double g = Math.Round(simW, 1);
             lock (Live)
             {
                 Live.Unit = "kg"; Live.Dp = 1; Live.Capacity = 30000;
+                if (simW >= 22500 && simRate > 0) simUntil = now;
                 Live.Gross = g; Live.Tare = 0; Live.Net = g; Live.Display = g;
                 Live.Stable = simRate == 0; Live.Zero = g == 0; Live.Overflow = false;
                 Live.Online = true; Live.Error = ""; Live.LastOk = DateTime.UtcNow; Live.Reads++;

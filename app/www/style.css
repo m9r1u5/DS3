@@ -31,7 +31,6 @@ main{padding:8px 12px 24px;max-width:620px;margin:0 auto}
 .st.on{color:#fff;background:#d0201a;box-shadow:0 0 6px #ff3b30}
 #stIn.on{background:#1e9e4f;box-shadow:0 0 6px #2ecc71}
 #stOut.on{background:#d9822b;box-shadow:0 0 6px #f39c12}
-.litres{text-align:right;font-weight:700;font-size:15px;color:#333;margin-top:6px;min-height:18px}
 
 .state{margin:12px 0;padding:12px 14px;border-radius:12px;background:#1b1f24;border:1px solid #2a3037;font-weight:700;font-size:16px;display:flex;align-items:center;gap:10px}
 .state .big{font-size:22px}
@@ -122,3 +121,24 @@ summary{cursor:pointer;font-size:14px;font-weight:600;padding:4px 0}
 .lockstate{font-size:12px;font-weight:600;color:#2ecc71;margin-left:8px;vertical-align:middle}
 #gate input{margin-top:6px}
 #gate .link{display:block;margin:10px auto 0}
+.tankcard{display:flex;gap:6px;align-items:stretch}
+#tank{flex:none;width:160px;height:282px}
+.tankinfo{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.tankinfo .lbl{font-size:12px;color:#8b96a1}
+.tankinfo .pct{font-size:40px;font-weight:800;line-height:1;color:#f5a623}
+.tankinfo .pct.low{color:#ff6b5e}
+.tankinfo .tile{background:#0f1215;border-radius:8px;padding:7px 10px}
+.tankinfo .tile .lbl{font-size:11px}
+.tankinfo .tile b{display:block;font-size:17px;white-space:nowrap}
+.chip{margin-top:auto;border-radius:8px;padding:8px 10px;font-size:13px;font-weight:700;background:#16202a;border:1px solid #2a3037;color:#e8ecef}
+.chip small{display:block;font-size:11px;font-weight:400;color:#c7cfd6;margin-top:2px}
+.chip.in{background:#123222;border-color:#1e9e4f;color:#7dffb0}
+.chip.out{background:#3a2511;border-color:#d9822b;color:#ffc27a}
+.chip.low{background:#3a1414;border-color:#e74c3c;color:#ff9a8f}
+.chip.slow small{color:#ffd27a}
+.chip.pulse{animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+@keyframes flow{from{stroke-dashoffset:20}to{stroke-dashoffset:0}}
+.flow{animation:flow .6s linear infinite}
+@media (prefers-reduced-motion:reduce){.flow,.chip.pulse{animation:none}}
+@media (max-width:360px){#tank{width:130px;height:229px}.tankinfo .pct{font-size:32px}}

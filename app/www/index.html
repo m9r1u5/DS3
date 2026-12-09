@@ -40,11 +40,46 @@
       <span class="st" id="stIn">▲ IN</span>
       <span class="st" id="stOut">▼ OUT</span>
     </div>
-    <div class="litres" id="litres"></div>
   </section>
 
   <button class="setup" id="setupBanner" hidden></button>
-  <div class="state" id="state"></div>
+  <div class="state" id="state" hidden></div>
+
+  <section class="card tankcard">
+    <svg id="tank" viewBox="0 0 170 300" role="img" aria-label="DS3 vessel">
+      <defs>
+        <linearGradient id="steel" x1="0" x2="1"><stop offset="0" stop-color="#7f8890"/><stop offset=".38" stop-color="#e4e8eb"/><stop offset="1" stop-color="#737c84"/></linearGradient>
+        <linearGradient id="fuel" x1="0" x2="1"><stop id="fuelA" offset="0" stop-color="#c77d0a"/><stop id="fuelB" offset=".42" stop-color="#f7b23b"/><stop id="fuelC" offset="1" stop-color="#c77d0a"/></linearGradient>
+        <clipPath id="inside"><path id="tkClip"/></clipPath>
+      </defs>
+      <rect x="40" y="150" width="6" height="132" fill="#22262a"/>
+      <rect x="124" y="150" width="6" height="132" fill="#22262a"/>
+      <path d="M46 210 L124 272 M124 210 L46 272" stroke="#22262a" stroke-width="3"/>
+      <rect x="40" y="206" width="90" height="5" fill="#22262a"/>
+      <path id="tkIn" fill="none" stroke="#3a4148" stroke-width="5" stroke-linejoin="round"/>
+      <path id="tkInFlow" class="flow" fill="none" stroke="#2ecc71" stroke-width="2.4" stroke-dasharray="5 5" opacity="0"/>
+      <path id="tkShell" fill="url(#steel)" stroke="#59616a" stroke-width="2"/>
+      <rect id="tkFuel" x="38" width="94" fill="url(#fuel)" clip-path="url(#inside)"/>
+      <line id="tkSurf" x1="40" x2="130" stroke="#f7b23b" stroke-width="2.5" clip-path="url(#inside)"/>
+      <g id="tkMarks" clip-path="url(#inside)" stroke="rgba(0,0,0,.28)" stroke-width="1" stroke-dasharray="3 3"></g>
+      <line id="tkSeam" x1="42" x2="128" stroke="rgba(255,255,255,.35)" stroke-width="1"/>
+      <text id="tkName" x="85" text-anchor="middle" font-weight="800" font-size="22" letter-spacing="4" fill="#15181b">DS3</text>
+      <rect x="81" y="246" width="8" height="9" fill="#59616a"/>
+      <path d="M85 254 V266 H166" fill="none" stroke="#3a4148" stroke-width="5" stroke-linejoin="round"/>
+      <path id="tkOutFlow" class="flow" d="M85 254 V266 H166" fill="none" stroke="#f39c12" stroke-width="2.4" stroke-dasharray="5 5" opacity="0"/>
+      <path id="tkArrow" fill="#e8ecef"/>
+      <rect x="35" y="281" width="16" height="9" rx="2" fill="#d9822b"/>
+      <rect x="119" y="281" width="16" height="9" rx="2" fill="#d9822b"/>
+      <line x1="20" x2="150" y1="292" y2="292" stroke="#3a4148" stroke-width="3"/>
+    </svg>
+    <div class="tankinfo">
+      <div><div class="lbl">In the tank</div><div class="pct" id="tkPct">–</div></div>
+      <div class="tile"><div class="lbl">Litres</div><b id="tkL">–</b></div>
+      <div class="tile"><div class="lbl">Room for</div><b id="tkRoom">–</b></div>
+      <div class="tile"><div class="lbl">Level</div><b id="tkLevel">–</b></div>
+      <div class="chip" id="tkChip"><span id="tkChipT">–</span><small id="tkChipS"></small></div>
+    </div>
+  </section>
 
   <section class="card">
     <h3>Today <span class="small" id="todayDate"></span></h3>
@@ -227,6 +262,16 @@
           <label>Fuel density (kg/L) <input id="cfDens" inputmode="decimal"></label>
         </div>
         <p class="small">A movement starts when the weight moves more than the steady band and ends when it has stayed inside the band for the set seconds. Changes smaller than the smallest movement are not listed (they show as variance). Density converts kg to litres (diesel ≈ 0.835); 0 hides litres.</p>
+        <h3 class="sub" style="margin-top:14px">Vessel and pumps</h3>
+        <div class="grid2">
+          <label>Diameter (m) <input id="cfDia" inputmode="decimal"></label>
+          <label>Straight side (m) <input id="cfStr" inputmode="decimal"></label>
+          <label>Cone height (m) <input id="cfCone" inputmode="decimal"></label>
+          <label>Low level (%) <input id="cfLow" inputmode="decimal"></label>
+          <label>Pump in (L/min) <input id="cfPIn" inputmode="decimal"></label>
+          <label>Pump out (L/min) <input id="cfPOut" inputmode="decimal"></label>
+        </div>
+        <p class="small" id="cfVol"></p>
         <button id="cfSave" class="btn primary wide">Save settings</button>
       </div>
       <p class="small" id="cfResult"></p>
