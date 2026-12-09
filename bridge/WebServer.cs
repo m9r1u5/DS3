@@ -115,7 +115,7 @@ namespace DS3Bridge
                                             if (string.IsNullOrEmpty(pw) || pw.Length < 4) msg = "Use at least 4 characters.";
                                             else
                                             {
-                                                try { bool first = !Admin.HasPassword; Admin.Set(pw); ok = true; msg = first ? "Admin password created." : "Admin password changed."; }
+                                                try { bool isNew = !Admin.HasPassword; Admin.Set(pw); ok = true; msg = isNew ? "Admin password created." : "Admin password changed."; }
                                                 catch (Exception ex) { msg = ex.Message; }
                                             }
                                         }
