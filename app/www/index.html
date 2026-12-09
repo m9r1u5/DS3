@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b1f24">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="DS3">
+<title>DS3</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="logo">⛽</span> <span id="title">DS3</span></div>
+  <div class="conn" id="conn"><span class="dot"></span><span id="connText">Connecting…</span></div>
+  <button class="iconbtn" id="btnSettings" title="Settings">⚙</button>
+</header>
+
+<nav class="tabs" id="tabs">
+  <button data-tab="live" class="on">Live</button>
+  <button data-tab="moves">Movements</button>
+  <button data-tab="recon">Reconcile</button>
+</nav>
+
+<!-- ============ LIVE ============ -->
+<main id="tab-live">
+  <section class="panel">
+    <div class="led-window">
+      <div class="led-digits" id="ledDigits"></div>
+      <div class="led-unit" id="ledUnit">kg</div>
+    </div>
+    <div class="status-row">
+      <span class="st" id="stStable">STAB</span>
+      <span class="st" id="stZero">ZERO</span>
+      <span class="st" id="stNet">NET</span>
+      <span class="st" id="stIn">▲ IN</span>
+      <span class="st" id="stOut">▼ OUT</span>
+    </div>
+    <div class="litres" id="litres"></div>
+  </section>
+
+  <div class="state" id="state"></div>
+
+  <section class="card">
+    <h3>Today <span class="small" id="todayDate"></span></h3>
+    <div class="sumgrid" id="todayGrid"></div>
+  </section>
+
+  <section class="card">
+    <h3>Weight today</h3>
+    <canvas id="chart" height="170"></canvas>
+    <p class="small" id="chartNote"></p>
+  </section>
+
+  <section class="card">
+    <h3>Last movements <button class="link" data-goto="moves">All ›</button></h3>
+    <div id="recent"></div>
+  </section>
+</main>
+
+<!-- ============ MOVEMENTS ============ -->
+<main id="tab-moves" hidden>
+  <section class="card">
+    <div class="quick" id="mQuick">
+      <button data-q="today" class="on">Today</button>
+      <button data-q="yesterday">Yesterday</button>
+      <button data-q="week">This week</button>
+      <button data-q="month">This month</button>
+    </div>
+    <div class="grid2">
+      <label>From <input type="date" id="mFrom"></label>
+      <label>To <input type="date" id="mTo"></label>
+    </div>
+    <div class="filter">
+      <label><input type="radio" name="mKind" value="all" checked> All</label>
+      <label><input type="radio" name="mKind" value="in"> In only</label>
+      <label><input type="radio" name="mKind" value="out"> Out only</label>
+    </div>
+  </section>
+  <div class="sumline" id="mSum"></div>
+  <div id="mList"></div>
+  <p class="small center" id="mMsg"></p>
+  <div class="btnrow wrap">
+    <button class="btn" id="mCsv">Export to Excel (CSV)</button>
+    <button class="btn" id="mPdf">Print / PDF</button>
+  </div>
+  <p class="small center">Tap a movement to add a note, e.g. delivery note or vehicle number.</p>
+</main>
+
+<!-- ============ RECONCILE ============ -->
+<main id="tab-recon" hidden>
+  <section class="card">
+    <div class="quick" id="rPeriod">
+      <button data-p="day" class="on">Day</button>
+      <button data-p="week">Week</button>
+      <button data-p="month">Month</button>
+    </div>
+    <div class="pager">
+      <button class="btn" id="rPrev">‹</button>
+      <div id="rLabel"></div>
+      <button class="btn" id="rNext">›</button>
+    </div>
+  </section>
+
+  <section class="card recon" id="rSummary"></section>
+  <section class="card" id="rDaysCard">
+    <h3 id="rDaysTitle">Day by day</h3>
+    <div class="tablewrap"><table class="tbl" id="rDays"></table></div>
+  </section>
+  <p class="small center" id="rMsg"></p>
+  <div class="btnrow wrap">
+    <button class="btn" id="rCsv">Export to Excel (CSV)</button>
+    <button class="btn" id="rPdf">Print / PDF</button>
+    <button class="btn" id="rShare">Share as message</button>
+  </div>
+  <p class="small center">Variance = actual closing − (opening + in − out). Small variances are normal (temperature, fuel moved in amounts below the movement limit). A large variance means fuel moved that was not recorded as a movement, or the PC program was off.</p>
+</main>
+
+<!-- ============ NOTE ============ -->
+<div class="modal" id="noteBox" hidden>
+  <div class="sheet">
+    <h2 id="noteTitle">Note</h2>
+    <p class="small" id="noteInfo"></p>
+    <input id="noteIn" maxlength="120" placeholder="e.g. Delivery note 4512, truck CA 123-456" autocomplete="off">
+    <div class="btnrow">
+      <button class="btn" id="noteCancel">Cancel</button>
+      <button class="btn primary" id="noteSave">Save</button>
+    </div>
+    <p class="small" id="noteMsg"></p>
+  </div>
+</div>
+
+<!-- ============ SETTINGS ============ -->
+<div class="modal" id="settings" hidden>
+  <div class="sheet">
+    <h2>Settings</h2>
+    <label>PC program address
+      <input id="inUrl" placeholder="192.168.1.20:8091" inputmode="url" autocomplete="off">
+    </label>
+    <p class="small">Shown in the DS3 window on the PC, e.g. <code>192.168.1.20:8091</code>.</p>
+    <label class="row"><input type="checkbox" id="inDemo"> Demo mode (made-up data, no hardware needed)</label>
+    <div class="btnrow">
+      <button id="btnTest" class="btn">Test connection</button>
+      <button id="btnSave" class="btn primary">Save</button>
+    </div>
+    <p class="small" id="testResult"></p>
+    <hr>
+
+    <div id="connBox" hidden>
+      <h3 class="sub">Indicator connection</h3>
+      <p class="small" id="connRunning"></p>
+      <div id="cfLock" class="lockbox" hidden>
+        <p class="small" id="cfLockMsg">Enter the admin password to change these settings.</p>
+        <div class="btnrow">
+          <input id="cfPw" type="password" placeholder="Admin password" autocomplete="off">
+          <button id="cfUnlock" class="btn primary">Unlock</button>
+        </div>
+      </div>
+      <div id="cfFields">
+        <label>Vessel name <input id="cfName" maxlength="16" placeholder="DS3"></label>
+        <label>Connection
+          <select id="cfType">
+            <option value="modbus-tcp">Ethernet – Modbus TCP</option>
+            <option value="serial">RS485 / RS232 – Modbus RTU (COM port)</option>
+            <option value="tcp-rtu">Modbus RTU over TCP (RS485-to-Ethernet converter)</option>
+            <option value="demo">Demo (no hardware)</option>
+          </select>
+        </label>
+        <div class="cf-tcp grid2">
+          <label>Indicator IP <input id="cfHost" placeholder="192.168.0.100" inputmode="decimal" autocomplete="off"></label>
+          <label>Port <input id="cfPort" placeholder="502" inputmode="numeric"></label>
+        </div>
+        <div class="cf-serial grid2">
+          <label>COM port <select id="cfCom"></select></label>
+          <label>Baud <select id="cfBaud"><option>9600</option><option>19200</option><option selected>38400</option><option>57600</option><option>115200</option></select></label>
+          <label>Parity <select id="cfParity"><option>Even</option><option>None</option><option>Odd</option></select></label>
+          <label>Data / stop bits <select id="cfBits"><option value="8,1">8 / 1</option><option value="8,2">8 / 2</option></select></label>
+        </div>
+        <div class="cf-hw grid2">
+          <label>Address / unit ID <input id="cfUnit" placeholder="1" inputmode="numeric"></label>
+          <label>Word order <select id="cfSwap"><option value="0">AB-CD (factory)</option><option value="1">CD-AB</option></select></label>
+        </div>
+
+        <h3 class="sub" style="margin-top:14px">Movement tracking</h3>
+        <div class="grid2">
+          <label>Smallest movement (kg) <input id="cfMin" inputmode="decimal"></label>
+          <label>Steady band (kg) <input id="cfBand" inputmode="decimal"></label>
+          <label>Steady for (seconds) <input id="cfSettle" inputmode="numeric"></label>
+          <label>Fuel density (kg/L) <input id="cfDens" inputmode="decimal"></label>
+        </div>
+        <p class="small">A movement starts when the weight moves more than the steady band and ends when it has stayed inside the band for the set seconds. Changes smaller than the smallest movement are not listed (they show as variance). Density converts kg to litres (diesel ≈ 0.835); 0 hides litres.</p>
+        <button id="cfSave" class="btn primary wide">Save settings</button>
+      </div>
+      <p class="small" id="cfResult"></p>
+      <div id="cfAdmin" hidden>
+        <h3 class="sub" style="margin-top:12px">Admin password for phones</h3>
+        <p class="small" id="cfAdminState"></p>
+        <div class="btnrow">
+          <input id="cfNewPw" type="password" placeholder="New password (min 4)" autocomplete="new-password">
+          <button id="cfSetPw" class="btn">Set</button>
+        </div>
+        <p class="small" id="cfAdminResult"></p>
+      </div>
+      <hr>
+    </div>
+
+    <div class="about">
+      <div>Version <b id="ver"></b></div>
+      <button id="btnUpdate" class="btn">Update</button>
+    </div>
+    <p class="small" id="updResult"></p>
+    <p class="small">Read only. This app never changes any settings, zero, tare or calibration on the indicator.</p>
+    <button id="btnClose" class="btn wide">Close</button>
+  </div>
+</div>
+
+<script src="version.js"></script>
+<script src="pdf.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
