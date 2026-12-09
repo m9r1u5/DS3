@@ -111,3 +111,11 @@ input[type=checkbox],input[type=radio]{width:auto;margin:0 6px 0 0}
 .sheet [disabled]{opacity:.55}
 hr{border:0;border-top:1px solid #2a3037;margin:14px 0}
 code{background:#0f1215;padding:1px 5px;border-radius:4px}
+
+.ipbox{background:#0f1215;border:1px solid #ff3b30;border-radius:12px;padding:12px;margin:8px 0 12px}
+.ipbox label{margin-top:0;font-weight:700;font-size:15px;color:#fff}
+.ipin{font-size:22px;letter-spacing:1px;text-align:center;font-family:ui-monospace,Consolas,monospace}
+details{background:#0f1215;border:1px solid #2a3037;border-radius:10px;padding:8px 12px;margin:8px 0}
+summary{cursor:pointer;font-size:14px;font-weight:600;padding:4px 0}
+.setup{width:100%;margin:12px 0 0;padding:12px 14px;border-radius:12px;border:1px dashed #f1c40f;background:#2b2610;color:#f1c40f;font-weight:700;text-align:left;font-size:15px}
+.setup small{display:block;font-weight:400;color:#d8c98a;font-size:12px;margin-top:2px}

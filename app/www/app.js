@@ -163,6 +163,14 @@
     $('stOut').classList.toggle('on', !!(ok && live.state === 'out'));
     $('litres').textContent = ok && density() > 0 ? '≈ ' + lt(lv.gross) : '';
 
+    // not connected to the scale yet: point to the IP box
+    const sb = $('setupBanner');
+    let bh = '';
+    if (!demo && bridgeUrl && fresh() && live.demo) bh = '🔌 Not connected to the scale yet<small>Tap here to enter the scale\'s IP address. Until then the weights are made up (demo).</small>';
+    else if (!demo && bridgeUrl && fresh() && lv && !lv.online) bh = '🔌 Can\'t reach the scale<small>Tap here to check the scale\'s IP address.</small>';
+    sb.hidden = !bh;
+    if (bh && sb.dataset.h !== bh) { sb.innerHTML = bh; sb.dataset.h = bh; }
+
     // movement state
     const s = $('state');
     let cls = '', html = '';
@@ -500,14 +508,17 @@
   window.addEventListener('resize', () => { if (tab === 'live') drawChart(); });
 
   // ---------- settings ----------
-  function openSettings() {
+  function openSettings(focusIp) {
     $('inUrl').value = bridgeUrl; $('inDemo').checked = demo;
     $('ver').textContent = window.APP_VERSION || 'dev';
     $('testResult').textContent = ''; $('updResult').textContent = '';
     $('settings').hidden = false;
-    loadConn();
+    loadConn().then(() => {
+      if (focusIp === true && !$('connBox').hidden) { $('cfHost').scrollIntoView({ block: 'center' }); if (!$('cfHost').disabled) $('cfHost').focus(); }
+    });
   }
   $('btnSettings').onclick = openSettings;
+  $('setupBanner').onclick = () => { openSettings(true); };
   $('btnClose').onclick = () => { $('settings').hidden = true; };
   $('settings').addEventListener('click', (e) => { if (e.target.id === 'settings') $('settings').hidden = true; });
   $('btnTest').onclick = async () => {
@@ -535,6 +546,7 @@
     document.querySelectorAll('.cf-serial').forEach((e) => { e.hidden = t !== 'serial'; });
     document.querySelectorAll('.cf-tcp').forEach((e) => { e.hidden = !(t === 'modbus-tcp' || t === 'tcp-rtu'); });
     document.querySelectorAll('.cf-hw').forEach((e) => { e.hidden = t === 'demo'; });
+    if (t === 'serial') $('cfMore').open = true;
   }
   $('cfType').onchange = showConnFields;
   function lockConn(lock) { $('cfFields').querySelectorAll('select,input,button').forEach((e) => { e.disabled = lock; }); $('cfSave').hidden = lock; }
@@ -545,6 +557,7 @@
       const j = await fetchJson(baseUrl(bridgeUrl) + '/api/config', 4000);
       const c = j.config || {};
       $('connRunning').textContent = 'Now: ' + (j.running || '') + (j.lineError ? '  ⚠ ' + j.lineError : '');
+      $('cfTestResult').textContent = '';
       $('cfName').value = c.name || 'DS3';
       $('cfType').value = c.type || 'modbus-tcp';
       $('cfHost').value = c.host || '';
@@ -586,11 +599,10 @@
       if (j.ok) { $('cfNewPw').value = ''; loadConn(); }
     } catch (e) { $('cfAdminResult').textContent = '✖ Could not reach the PC program.'; }
   };
-  $('cfSave').onclick = async () => {
-    const out = $('cfResult');
+  function connBody() {
     const bits = $('cfBits').value.split(',');
     const num = (id) => parseFloat(String($(id).value).replace(',', '.'));
-    const body = {
+    return {
       name: $('cfName').value.trim() || 'DS3', type: $('cfType').value,
       host: $('cfHost').value.trim(), port: parseInt($('cfPort').value, 10) || 502, unitId: parseInt($('cfUnit').value, 10) || 0,
       comPort: $('cfCom').value, baud: +$('cfBaud').value, parity: $('cfParity').value, dataBits: +bits[0], stopBits: +bits[1],
@@ -598,6 +610,38 @@
       detect: { minMovement: num('cfMin') || 20, restBand: num('cfBand') || 5, settleSeconds: parseInt($('cfSettle').value, 10) || 30 },
       password: adminPw
     };
+  }
+  const ipOk = (ip) => /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/.test(ip);
+  function ipBody() {
+    const b = connBody();
+    if (b.type === 'demo' || b.type === 'serial') { b.type = 'modbus-tcp'; $('cfType').value = 'modbus-tcp'; showConnFields(); }
+    if (!b.unitId) b.unitId = 1;
+    return b;
+  }
+  $('cfTest').onclick = async () => {
+    const out = $('cfTestResult'), b = ipBody();
+    if (!ipOk(b.host)) { out.textContent = '✖ Type the IP address like 192.168.1.60'; return; }
+    out.textContent = 'Trying ' + b.host + '…';
+    try {
+      const j = await post('/api/test', b);
+      out.textContent = (j.ok ? '✔ ' : '✖ ') + j.message;
+    } catch (e) { out.textContent = '✖ Could not reach the PC program.'; }
+  };
+  $('cfSaveIp').onclick = async () => {
+    const out = $('cfTestResult'), b = ipBody();
+    if (!ipOk(b.host)) { out.textContent = '✖ Type the IP address like 192.168.1.60'; return; }
+    out.textContent = 'Saving…';
+    try {
+      const j = await post('/api/config', b);
+      out.textContent = (j.ok ? '✔ ' : '✖ ') + j.message;
+      if (j.ok) setTimeout(() => { pollLive().then(() => { renderLive(); loadConn().then(() => { out.textContent = '✔ ' + j.message; }); }); }, 1500);
+    } catch (e) { out.textContent = '✖ Could not reach the PC program.'; }
+  };
+  $('cfHost').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('cfSaveIp').click(); });
+
+  $('cfSave').onclick = async () => {
+    const out = $('cfResult');
+    const body = connBody();
     out.textContent = 'Saving…';
     try {
       const j = await post('/api/config', body);

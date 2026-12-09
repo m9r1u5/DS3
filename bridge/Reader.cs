@@ -170,6 +170,37 @@ namespace DS3Bridge
             tracker.Gap();
         }
 
+        /// <summary>One-off read with settings that are not saved yet (the Test button). Read only.</summary>
+        public static object Test(BridgeConfig c)
+        {
+            if (string.Equals(c.Type, "serial", StringComparison.OrdinalIgnoreCase)
+                && Program.Reader != null && !Program.DemoMode && string.Equals(Program.Cfg.ComPort, c.ComPort, StringComparison.OrdinalIgnoreCase))
+                return new { ok = false, message = c.ComPort + " is in use by the running connection – just press Save." };
+            var r = new Reader(c, null, false);
+            IModbus bus = null;
+            try
+            {
+                bus = r.MakeBus();
+                try { bus.Open(); }
+                catch (Exception e) { return new { ok = false, message = "No answer from " + (c.Type == "serial" ? c.ComPort : c.Host + ":" + c.Port) + ". Check the IP address, the network cable and that N4.1 on the indicator is Mb-TCP. (" + (e.InnerException ?? e).Message + ")" }; }
+                string u = "kg"; int dp = 0;
+                try
+                {
+                    var conf = bus.ReadHolding((byte)c.UnitId, 100, 4);
+                    int ui = r.I32(conf, 0); dp = Math.Max(0, Math.Min(r.I32(conf, 2), 4));
+                    u = ui >= 0 && ui < Units.Length ? Units[ui] : "kg";
+                }
+                catch (ModbusException) { }
+                var w = bus.ReadHolding((byte)c.UnitId, 0, 16);
+                double g = r.I32(w, 10) / Math.Pow(10, dp);
+                return new { ok = true, message = "Connected – the scale reads " + g.ToString("N" + dp, System.Globalization.CultureInfo.InvariantCulture) + " " + u + " gross. Press Save & connect.", gross = g, unit = u };
+            }
+            catch (Exception e) when (e is TimeoutException || e is IOException) { return new { ok = false, message = "Connected to the address, but the indicator did not answer. Check N4.1 = Mb-TCP and the unit ID (normally 1)." }; }
+            catch (ModbusException e) { return new { ok = false, message = "The indicator answered with an error: " + e.Message }; }
+            catch (Exception e) { return new { ok = false, message = (e.InnerException ?? e).Message }; }
+            finally { try { bus?.Dispose(); } catch { } }
+        }
+
         // ---------------- demo ----------------
         readonly Random rnd = new Random();
         double simW = -1, simRate;

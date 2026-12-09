@@ -43,6 +43,7 @@
     <div class="litres" id="litres"></div>
   </section>
 
+  <button class="setup" id="setupBanner" hidden></button>
   <div class="state" id="state"></div>
 
   <section class="card">
@@ -151,7 +152,7 @@
     <hr>
 
     <div id="connBox" hidden>
-      <h3 class="sub">Indicator connection</h3>
+      <h3 class="sub">Scale connection</h3>
       <p class="small" id="connRunning"></p>
       <div id="cfLock" class="lockbox" hidden>
         <p class="small" id="cfLockMsg">Enter the admin password to change these settings.</p>
@@ -161,29 +162,42 @@
         </div>
       </div>
       <div id="cfFields">
-        <label>Vessel name <input id="cfName" maxlength="16" placeholder="DS3"></label>
-        <label>Connection
-          <select id="cfType">
-            <option value="modbus-tcp">Ethernet – Modbus TCP</option>
-            <option value="serial">RS485 / RS232 – Modbus RTU (COM port)</option>
-            <option value="tcp-rtu">Modbus RTU over TCP (RS485-to-Ethernet converter)</option>
-            <option value="demo">Demo (no hardware)</option>
-          </select>
-        </label>
-        <div class="cf-tcp grid2">
-          <label>Indicator IP <input id="cfHost" placeholder="192.168.0.100" inputmode="decimal" autocomplete="off"></label>
-          <label>Port <input id="cfPort" placeholder="502" inputmode="numeric"></label>
+        <div class="ipbox">
+          <label>Scale IP address
+            <input id="cfHost" class="ipin" placeholder="e.g. 192.168.1.60" inputmode="decimal" autocomplete="off">
+          </label>
+          <p class="small">The address set on the indicator under N4.5 – N4.8. Port 502 unless you changed N4.4.</p>
+          <div class="btnrow">
+            <button id="cfTest" class="btn">Test</button>
+            <button id="cfSaveIp" class="btn primary">Save &amp; connect</button>
+          </div>
+          <p class="small" id="cfTestResult"></p>
         </div>
-        <div class="cf-serial grid2">
-          <label>COM port <select id="cfCom"></select></label>
-          <label>Baud <select id="cfBaud"><option>9600</option><option>19200</option><option selected>38400</option><option>57600</option><option>115200</option></select></label>
-          <label>Parity <select id="cfParity"><option>Even</option><option>None</option><option>Odd</option></select></label>
-          <label>Data / stop bits <select id="cfBits"><option value="8,1">8 / 1</option><option value="8,2">8 / 2</option></select></label>
-        </div>
-        <div class="cf-hw grid2">
-          <label>Address / unit ID <input id="cfUnit" placeholder="1" inputmode="numeric"></label>
-          <label>Word order <select id="cfSwap"><option value="0">AB-CD (factory)</option><option value="1">CD-AB</option></select></label>
-        </div>
+        <details id="cfMore">
+          <summary>More connection settings</summary>
+          <label>Connection
+            <select id="cfType">
+              <option value="modbus-tcp">Ethernet – Modbus TCP</option>
+              <option value="serial">RS485 / RS232 – Modbus RTU (COM port)</option>
+              <option value="tcp-rtu">Modbus RTU over TCP (RS485-to-Ethernet converter)</option>
+              <option value="demo">Demo (no hardware)</option>
+            </select>
+          </label>
+          <div class="cf-tcp grid2">
+            <label>Port <input id="cfPort" placeholder="502" inputmode="numeric"></label>
+          </div>
+          <div class="cf-serial grid2">
+            <label>COM port <select id="cfCom"></select></label>
+            <label>Baud <select id="cfBaud"><option>9600</option><option>19200</option><option selected>38400</option><option>57600</option><option>115200</option></select></label>
+            <label>Parity <select id="cfParity"><option>Even</option><option>None</option><option>Odd</option></select></label>
+            <label>Data / stop bits <select id="cfBits"><option value="8,1">8 / 1</option><option value="8,2">8 / 2</option></select></label>
+          </div>
+          <div class="cf-hw grid2">
+            <label>Address / unit ID <input id="cfUnit" placeholder="1" inputmode="numeric"></label>
+            <label>Word order <select id="cfSwap"><option value="0">AB-CD (factory)</option><option value="1">CD-AB</option></select></label>
+          </div>
+          <label>Vessel name <input id="cfName" maxlength="16" placeholder="DS3"></label>
+        </details>
 
         <h3 class="sub" style="margin-top:14px">Movement tracking</h3>
         <div class="grid2">

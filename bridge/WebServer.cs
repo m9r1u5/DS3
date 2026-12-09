@@ -118,6 +118,17 @@ namespace DS3Bridge
                                         res = new { ok, message = msg };
                                         break;
                                     }
+                                case "/api/test":
+                                    {
+                                        string why = local ? null : Admin.Check(ip, Field(body, "password"));
+                                        if (why != null) res = new { ok = false, message = why };
+                                        else
+                                        {
+                                            try { res = Reader.Test(TestConfig(body)); }
+                                            catch (Exception ex) { res = new { ok = false, message = ex.Message }; }
+                                        }
+                                        break;
+                                    }
                                 case "/api/update":
                                     {
                                         var r = Updater.Start();
@@ -259,7 +270,7 @@ namespace DS3Bridge
 
         static object ConfigJson(bool local)
         {
-            var c = Program.SavedConfig() ?? new BridgeConfig { Type = "demo" };
+            var c = Program.SavedConfig() ?? new BridgeConfig { Type = "demo", Host = "" };
             var lv = Program.Reader?.Live;
             string err = "";
             if (lv != null) lock (lv) err = lv.Online || Program.DemoMode ? "" : lv.Error;
@@ -296,6 +307,23 @@ namespace DS3Bridge
             public bool WordSwap { get; set; }
             public double Density { get; set; }
             public Detect Detect { get; set; }
+        }
+
+        /// <summary>Connection settings from the screen, checked, without saving anything.</summary>
+        static BridgeConfig TestConfig(string body)
+        {
+            var i = JsonSerializer.Deserialize<ConfigIn>(body, J) ?? throw new Exception("Nothing to test");
+            var type = (i.Type ?? "modbus-tcp").ToLowerInvariant();
+            if (type == "demo") throw new Exception("Choose Ethernet first");
+            IPAddress ipa;
+            if (type != "serial" && (string.IsNullOrWhiteSpace(i.Host) || !IPAddress.TryParse(i.Host.Trim(), out ipa))) throw new Exception("Type the IP address like 192.168.1.60");
+            return new BridgeConfig
+            {
+                Type = type, Host = (i.Host ?? "").Trim(), Port = i.Port > 0 ? i.Port : 502, UnitId = i.UnitId > 0 ? i.UnitId : 1,
+                ComPort = i.ComPort, Baud = i.Baud > 0 ? i.Baud : 38400, Parity = string.IsNullOrEmpty(i.Parity) ? "Even" : i.Parity,
+                DataBits = i.DataBits > 0 ? i.DataBits : 8, StopBits = i.StopBits > 0 ? i.StopBits : 1,
+                TimeoutMs = type == "serial" ? 400 : 1500, WordSwap = i.WordSwap
+            };
         }
 
         static string SaveConfig(string body)
